@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Promptly — Automatyczne przypomnienia SMS dla salonów kosmetycznych</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --terracotta: #C4622D;
+    --terracotta-light: #E07A52;
+    --terracotta-pale: #F2D9CC;
+    --near-black: #2C2422;
+    --warm-white: #F5F2EE;
+    --muted-brown: #7A5C52;
+    --mid-gray: #9E8880;
+    --border: #E8DDD8;
+  }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+    background: var(--warm-white);
+    color: var(--near-black);
+    line-height: 1.7;
+    font-size: 16px;
+  }
+  a { color: inherit; text-decoration: none; }
+
+  /* NAV */
+  nav {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(245,242,238,0.95);
+    backdrop-filter: blur(8px);
+    border-bottom: 0.5px solid var(--border);
+    padding: 0 2rem; height: 60px;
+    display: flex; align-items: center; justify-content: space-between;
+    overflow: visible;
+  }
+  .nav-logo { display: flex; align-items: center; gap: 10px; overflow: visible; }
+  .nav-logo svg { flex-shrink: 0; overflow: visible; }
+  .nav-logo-text { font-size: 20px; font-weight: 500; color: var(--near-black); letter-spacing: -0.03em; }
+  .nav-cta {
+    background: var(--terracotta); color: white;
+    font-size: 14px; font-weight: 500; padding: 9px 20px; border-radius: 6px;
+    transition: background 0.15s; white-space: nowrap;
+  }
+  .nav-cta:hover { background: #b05626; }
+
+  section { width: 100%; }
+  .container { max-width: 1040px; margin: 0 auto; padding: 0 2rem; }
+
+  /* HERO */
+  .hero {
+    background: var(--warm-white);
+    padding: 80px 0 0; overflow: hidden; position: relative;
+  }
+  .hero-bg {
+    position: absolute; top: -80px; right: -100px;
+    width: 600px; height: 600px; pointer-events: none; opacity: 0.05;
+  }
+  .hero-dots {
+    position: absolute; top: 0; left: 0;
+    width: 280px; height: 280px; pointer-events: none; opacity: 0.3;
+  }
+  .hero-inner {
+    position: relative; z-index: 2;
+    display: grid; grid-template-columns: 1fr auto;
+    gap: 4rem; align-items: flex-end;
+    max-width: 1040px; margin: 0 auto; padding: 0 2rem;
+  }
+  .hero-text { padding-bottom: 80px; }
+  .hero-eyebrow {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 12px; font-weight: 500; color: var(--terracotta);
+    letter-spacing: 0.07em; text-transform: uppercase;
+    margin-bottom: 1.25rem;
+    background: rgba(196,98,45,0.08); padding: 5px 12px;
+    border-radius: 20px; border: 0.5px solid rgba(196,98,45,0.2);
+  }
+  .hero-eyebrow svg { width: 14px; height: 14px; }
+  .hero-headline {
+    font-size: 42px; font-weight: 500; color: var(--near-black);
+    letter-spacing: -0.03em; line-height: 1.15; margin-bottom: 1.25rem;
+  }
+  .hero-headline span { color: var(--terracotta); }
+  .hero-sub {
+    font-size: 17px; color: var(--muted-brown); line-height: 1.65;
+    margin-bottom: 2rem; max-width: 420px;
+  }
+  .hero-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+  .btn-primary {
+    background: var(--terracotta); color: white;
+    font-size: 15px; font-weight: 500; padding: 13px 24px; border-radius: 7px;
+    display: inline-flex; align-items: center; gap: 8px;
+    transition: background 0.15s, transform 0.1s;
+  }
+  .btn-primary:hover { background: #b05626; transform: translateY(-1px); }
+  .btn-secondary {
+    border: 0.5px solid var(--border); color: var(--near-black);
+    font-size: 15px; padding: 13px 24px; border-radius: 7px;
+    display: inline-flex; align-items: center; gap: 8px;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .btn-secondary:hover { border-color: var(--muted-brown); background: rgba(0,0,0,0.02); }
+
+  /* PHONE MOCKUP — 9:16, crops bottom third, bleeds below hero */
+  .hero-phone {
+    display: flex; justify-content: center; align-items: flex-start;
+    flex-shrink: 0;
+    height: 520px;
+    overflow: hidden;
+    margin-bottom: -80px;
+    align-self: flex-end;
+  }
+  /* 9:16 ratio: width=300, height=533 */
+  .phone-outer {
+    width: 300px;
+    height: 533px;
+    background: linear-gradient(145deg, #2A2A2A 0%, #1A1A1A 60%, #111 100%);
+    border-radius: 52px;
+    padding: 13px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), inset 0 -1px 0 rgba(0,0,0,0.4);
+    position: relative;
+    flex-shrink: 0;
+  }
+  /* Side buttons */
+  .phone-outer::before {
+    content: '';
+    position: absolute; right: -3px; top: 90px;
+    width: 3px; height: 44px;
+    background: #2A2A2A; border-radius: 0 2px 2px 0;
+    box-shadow: 0 56px 0 #2A2A2A;
+  }
+  .phone-outer::after {
+    content: '';
+    position: absolute; left: -3px; top: 110px;
+    width: 3px; height: 32px;
+    background: #2A2A2A; border-radius: 2px 0 0 2px;
+    box-shadow: 0 44px 0 #2A2A2A, 0 88px 0 #2A2A2A;
+  }
+  .phone-screen {
+    background: #0D0D0D;
+    border-radius: 42px;
+    overflow: hidden;
+    height: 100%;
+  }
+  /* Dynamic island */
+  .phone-island {
+    width: 104px; height: 30px;
+    background: #0D0D0D;
+    border-radius: 20px;
+    margin: 13px auto 0;
+    position: relative; z-index: 2;
+    border: 2px solid #1A1A1A;
+  }
+  .phone-status-bar {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 6px 20px 4px;
+    font-size: 12px; color: #fff; font-weight: 600;
+  }
+  .status-icons { display: flex; align-items: center; gap: 4px; font-size: 12px; }
+  .phone-sms-header {
+    background: #161616;
+    padding: 12px 16px 14px;
+    display: flex; align-items: center; gap: 12px;
+    border-bottom: 0.5px solid rgba(255,255,255,0.06);
+  }
+  .sms-sender-avatar {
+    width: 42px; height: 42px; border-radius: 50%;
+    background: linear-gradient(135deg, #C4622D, #7A3A1A);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 600; color: white; flex-shrink: 0;
+  }
+  .sms-sender-info { flex: 1; }
+  .sms-sender-name { font-size: 15px; font-weight: 600; color: #fff; line-height: 1.2; }
+  .sms-sender-sub { font-size: 11px; color: #666; }
+  .phone-msgs {
+    padding: 16px 14px 12px;
+    display: flex; flex-direction: column; gap: 14px;
+    background: #0D0D0D;
+  }
+  .msg-row { display: flex; flex-direction: column; gap: 4px; }
+  .msg-time { font-size: 10px; color: #444; text-align: center; margin-bottom: 2px; }
+  .msg-bubble {
+    background: #262626;
+    border-radius: 16px 16px 16px 4px;
+    padding: 11px 14px;
+    font-size: 13px; color: #E0E0E0; line-height: 1.55;
+    max-width: 88%;
+  }
+  .msg-bubble strong { color: #fff; font-weight: 600; }
+  .phone-bar {
+    display: flex; align-items: center; gap: 8px;
+    padding: 10px 14px 14px;
+    background: #0D0D0D;
+    border-top: 0.5px solid rgba(255,255,255,0.05);
+  }
+  .phone-bar-input {
+    flex: 1; background: #1E1E1E; border-radius: 18px;
+    height: 34px; font-size: 12px; color: #444;
+    display: flex; align-items: center; padding: 0 12px;
+  }
+  .phone-bar-send {
+    width: 32px; height: 32px; border-radius: 50%;
+    background: #C4622D;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  /* PROBLEM */
+  .problem { background: white; padding: 80px 0; border-top: 0.5px solid var(--border); }
+  .section-label {
+    font-size: 12px; font-weight: 500; letter-spacing: 0.08em;
+    text-transform: uppercase; color: var(--terracotta); margin-bottom: 1rem;
+  }
+  .section-heading {
+    font-size: 32px; font-weight: 500; color: var(--near-black);
+    letter-spacing: -0.02em; line-height: 1.25; margin-bottom: 1rem; max-width: 560px;
+  }
+  .section-sub { font-size: 16px; color: var(--muted-brown); max-width: 520px; margin-bottom: 3rem; }
+  .pain-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; }
+  .pain-card {
+    background: var(--warm-white); border: 0.5px solid var(--border);
+    border-radius: 10px; padding: 1.5rem;
+  }
+  .pain-icon {
+    width: 40px; height: 40px; background: rgba(196,98,45,0.1);
+    border-radius: 10px; display: flex; align-items: center; justify-content: center;
+    margin-bottom: 1rem; color: var(--terracotta);
+  }
+  .pain-title { font-size: 16px; font-weight: 500; color: var(--near-black); margin-bottom: 0.5rem; line-height: 1.3; }
+  .pain-desc { font-size: 14px; color: var(--muted-brown); line-height: 1.6; }
+
+  /* HOW IT WORKS — clickable cards */
+  .how { background: var(--warm-white); padding: 80px 0 0; border-top: 0.5px solid var(--border); overflow: hidden; }
+  .how-layout {
+    display: grid; grid-template-columns: 340px 1fr;
+    gap: 3rem; margin-top: 3rem; align-items: start;
+  }
+  .step-cards { display: flex; flex-direction: column; gap: 12px; }
+  .step-card {
+    background: white; border: 0.5px solid var(--border);
+    border-radius: 12px; padding: 1.25rem 1.5rem;
+    cursor: pointer; transition: border-color 0.2s, box-shadow 0.2s;
+    display: flex; gap: 1rem; align-items: flex-start;
+  }
+  .step-card:hover { border-color: var(--terracotta-pale); box-shadow: 0 2px 12px rgba(196,98,45,0.08); }
+  .step-card { position: relative; overflow: hidden; }
+  /* Auto-rotation progress bar */
+  .step-card::after {
+    content: '';
+    position: absolute; bottom: 0; left: 0;
+    height: 2px; width: 0%;
+    background: var(--terracotta); border-radius: 0 0 12px 12px;
+    transition: none;
+  }
+  .step-card.active::after {
+    animation: step-progress 15s linear forwards;
+  }
+  @keyframes step-progress {
+    from { width: 0%; }
+    to { width: 100%; }
+  }
+  .step-card.active {
+    border-color: var(--terracotta); border-width: 1.5px;
+    box-shadow: 0 4px 20px rgba(196,98,45,0.12);
+  }
+  .step-card.active .step-card-num { background: var(--terracotta); color: white; }
+  .step-card-num {
+    width: 30px; height: 30px; min-width: 30px; border-radius: 50%;
+    background: rgba(196,98,45,0.1); color: var(--terracotta);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 600; transition: background 0.2s, color 0.2s;
+    margin-top: 2px;
+  }
+  .step-card-body {}
+  .step-card-title { font-size: 15px; font-weight: 500; color: var(--near-black); margin-bottom: 0.3rem; line-height: 1.3; }
+  .step-card-desc { font-size: 13px; color: var(--muted-brown); line-height: 1.55; }
+
+  /* Preview panel */
+  .how-preview {
+    background: transparent;
+    border-radius: 14px; overflow: visible;
+    min-height: 400px; position: relative;
+  }
+  .preview-panel { display: none; }
+  .preview-panel.active { display: block; }
+
+  /* Sheet preview */
+  .sheet-toolbar {
+    background: #F8F6F3; border-bottom: 0.5px solid var(--border);
+    padding: 10px 16px; display: flex; align-items: center; gap: 10px;
+  }
+  .sheet-dots { display: flex; gap: 5px; }
+  .sheet-dot { width: 10px; height: 10px; border-radius: 50%; }
+  .sheet-title { font-size: 12px; color: var(--muted-brown); font-weight: 500; margin-left: 4px; }
+  .sheet-badge {
+    margin-left: auto; font-size: 10px;
+    background: rgba(196,98,45,0.1); color: var(--terracotta);
+    padding: 3px 8px; border-radius: 10px; font-weight: 500;
+  }
+  .sheet-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  .sheet-table thead tr { background: #F8F6F3; border-bottom: 0.5px solid var(--border); }
+  .sheet-table th {
+    padding: 8px 12px; text-align: left; font-weight: 500;
+    color: var(--mid-gray); letter-spacing: 0.04em; text-transform: uppercase;
+    font-size: 10px; white-space: nowrap;
+  }
+  .sheet-table td { padding: 9px 12px; border-bottom: 0.5px solid #F0ECE8; color: var(--near-black); white-space: nowrap; }
+  .sheet-table tr:last-child td { border-bottom: none; }
+  .sheet-table tbody tr:hover { background: #FDFAF8; }
+  .badge-sent {
+    display: inline-flex; align-items: center; gap: 4px;
+    background: rgba(42,125,85,0.1); color: #2A7D55;
+    font-size: 10px; font-weight: 500; padding: 3px 8px; border-radius: 10px;
+  }
+  .badge-pending {
+    display: inline-flex; align-items: center; gap: 4px;
+    background: rgba(196,98,45,0.1); color: var(--terracotta);
+    font-size: 10px; font-weight: 500; padding: 3px 8px; border-radius: 10px;
+  }
+  .avatar-cell { display: flex; align-items: center; gap: 7px; }
+  .avatar-sm {
+    width: 22px; height: 22px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 9px; font-weight: 600; color: white; flex-shrink: 0;
+  }
+
+  /* Phone preview panel — same size/crop as hero phone */
+  .phone-preview-wrap {
+    display: flex; justify-content: center; align-items: flex-start;
+    background: transparent;
+    height: 520px;
+    overflow: hidden;
+    padding-top: 32px;
+    margin-bottom: -80px;
+  }
+  .phone-preview-outer {
+    width: 300px;
+    height: 533px; /* 9:16 ratio */
+    background: linear-gradient(145deg, #2A2A2A 0%, #1A1A1A 60%, #111 100%);
+    border-radius: 52px; padding: 13px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), inset 0 -1px 0 rgba(0,0,0,0.4);
+    position: relative;
+    flex-shrink: 0;
+  }
+  .phone-preview-outer::before {
+    content: ''; position: absolute; right: -3px; top: 90px;
+    width: 3px; height: 44px; background: #2A2A2A; border-radius: 0 2px 2px 0;
+    box-shadow: 0 56px 0 #2A2A2A;
+  }
+  .phone-preview-outer::after {
+    content: ''; position: absolute; left: -3px; top: 110px;
+    width: 3px; height: 32px; background: #2A2A2A; border-radius: 2px 0 0 2px;
+    box-shadow: 0 44px 0 #2A2A2A, 0 88px 0 #2A2A2A;
+  }
+  .phone-preview-screen { background: #0D0D0D; border-radius: 42px; overflow: hidden; height: 100%; }
+  .p-island { width: 100px; height: 28px; background: #0D0D0D; border-radius: 20px; margin: 12px auto 0; border: 2px solid #1A1A1A; }
+  .p-statusbar { display: flex; justify-content: space-between; padding: 6px 20px 4px; font-size: 12px; color: #fff; font-weight: 600; }
+  .p-header { background: #161616; padding: 12px 16px 14px; display: flex; align-items: center; gap: 12px; border-bottom: 0.5px solid rgba(255,255,255,0.05); }
+  .p-avatar { width: 42px; height: 42px; border-radius: 50%; background: linear-gradient(135deg, #C4622D, #7A3A1A); display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; color: white; }
+  .p-name { font-size: 15px; font-weight: 600; color: #fff; }
+  .p-sub { font-size: 11px; color: #555; }
+  .p-msgs { padding: 16px 14px 12px; display: flex; flex-direction: column; gap: 14px; background: #0D0D0D; }
+  .p-time { font-size: 10px; color: #444; text-align: center; }
+  .p-bubble { background: #262626; border-radius: 16px 16px 16px 4px; padding: 11px 14px; font-size: 13px; color: #E0E0E0; line-height: 1.55; max-width: 88%; }
+  .p-bubble strong { color: #fff; }
+  .p-bar { display: flex; align-items: center; gap: 8px; padding: 10px 14px 14px; background: #0D0D0D; border-top: 0.5px solid rgba(255,255,255,0.05); }
+  .p-input { flex: 1; background: #1E1E1E; border-radius: 18px; height: 34px; font-size: 12px; color: #444; display: flex; align-items: center; padding: 0 12px; }
+  .p-send { width: 32px; height: 32px; border-radius: 50%; background: #C4622D; display: flex; align-items: center; justify-content: center; }
+
+  /* Illustration preview panel */
+  .illus-wrap {
+    padding: 0 2rem 2rem; display: flex; flex-direction: column;
+    align-items: center; justify-content: flex-start; min-height: 400px;
+    background: transparent; text-align: center; gap: 1rem;
+  }
+
+  /* PRICING — wide centered */
+  .pricing { background: white; padding: 80px 0 80px; border-top: 0.5px solid var(--border); }
+  .pricing-inner {
+    margin-top: 3rem;
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 2rem; align-items: start;
+  }
+  .pricing-left {}
+  .pricing-amount { font-size: 56px; font-weight: 500; color: var(--near-black); letter-spacing: -0.04em; line-height: 1; }
+  .pricing-currency { font-size: 28px; vertical-align: super; color: var(--muted-brown); }
+  .pricing-note { font-size: 14px; color: var(--muted-brown); margin-top: 0.5rem; margin-bottom: 1.5rem; }
+  .pricing-cta-wrap { display: flex; flex-direction: column; gap: 0.75rem; align-items: flex-start; }
+  .pricing-guarantee { font-size: 13px; color: var(--mid-gray); display: flex; align-items: center; gap: 6px; }
+  .pricing-right {
+    background: var(--warm-white); border: 0.5px solid var(--border);
+    border-radius: 14px; padding: 2rem;
+  }
+  .pricing-features { display: flex; flex-direction: column; gap: 0.75rem; }
+  .pricing-feature { display: flex; align-items: flex-start; gap: 10px; font-size: 15px; color: var(--near-black); line-height: 1.5; }
+  .pricing-feature svg { color: var(--terracotta); flex-shrink: 0; margin-top: 3px; }
+  .pricing-divider { border: none; border-top: 0.5px solid var(--border); margin: 1.25rem 0; }
+
+  /* FOOTER CTA */
+  .footer-cta { background: var(--near-black); padding: 80px 0; position: relative; overflow: hidden; }
+  .footer-bg { position: absolute; bottom: -80px; right: -80px; opacity: 0.07; pointer-events: none; width: 480px; height: 480px; }
+  .footer-dots { position: absolute; bottom: 0; left: 0; opacity: 0.2; pointer-events: none; }
+  .footer-inner { position: relative; z-index: 2; text-align: center; max-width: 600px; margin: 0 auto; padding: 0 2rem; }
+  .footer-label { font-size: 12px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted-brown); margin-bottom: 1rem; }
+  .footer-heading { font-size: 36px; font-weight: 500; color: var(--warm-white); letter-spacing: -0.02em; line-height: 1.2; margin-bottom: 1rem; }
+  .footer-sub { font-size: 16px; color: var(--muted-brown); margin-bottom: 2.5rem; line-height: 1.6; }
+  .footer-contact { margin-top: 2rem; font-size: 13px; color: #5A4440; }
+
+  .mini-footer { background: #231D1B; padding: 20px 2rem; text-align: center; font-size: 12px; color: #5A4440; border-top: 0.5px solid rgba(255,255,255,0.05); }
+
+  @media (max-width: 900px) {
+    .hero-inner { grid-template-columns: 1fr; }
+    .hero-phone { display: none; }
+    .hero-headline { font-size: 32px; }
+    .pain-grid { grid-template-columns: 1fr; }
+    .how-layout { grid-template-columns: 1fr; }
+    .hero { padding: 60px 0 60px; }
+    .hero-text { padding-bottom: 0; }
+    .pricing-inner { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <a href="#" class="nav-logo">
+    <svg width="36" height="36" viewBox="0 0 48 48" fill="none" style="overflow:visible">
+      <path d="M 8 34 A 18 18 0 1 1 34 28" stroke="#C4622D" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+      <path d="M 14 33 A 10 10 0 1 1 30 28" stroke="#C4622D" stroke-width="1.5" stroke-linecap="round" fill="none" opacity="0.45"/>
+      <circle cx="34" cy="28" r="4.5" fill="#C4622D"/>
+      <circle cx="20" cy="24" r="2" fill="#2C2422" opacity="0.25"/>
+    </svg>
+    <span class="nav-logo-text">Promptly</span>
+  </a>
+  <a href="https://wa.me/48791627392" class="nav-cta">Umów rozmowę</a>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <svg class="hero-bg" viewBox="0 0 600 600" fill="none">
+    <defs><clipPath id="hero-clip"><rect width="600" height="600"/></clipPath></defs>
+    <g clip-path="url(#hero-clip)">
+      <path d="M 70 500 A 260 260 0 1 1 500 340" stroke="#C4622D" stroke-width="44" stroke-linecap="round"/>
+      <path d="M 160 460 A 170 170 0 1 1 420 310" stroke="#C4622D" stroke-width="28" stroke-linecap="round"/>
+      <circle cx="500" cy="340" r="42" fill="#C4622D"/>
+    </g>
+  </svg>
+  <svg class="hero-dots" viewBox="0 0 280 280" fill="none">
+    <defs>
+      <pattern id="dots" x="0" y="0" width="20" height="20" patternUnits="userSpaceOnUse">
+        <circle cx="2" cy="2" r="1.5" fill="#C4622D"/>
+      </pattern>
+    </defs>
+    <rect width="280" height="280" fill="url(#dots)"/>
+  </svg>
+
+  <div class="hero-inner">
+    <div class="hero-text">
+      <div class="hero-eyebrow">
+        <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+          <circle cx="7" cy="7" r="5.5"/><polyline points="7,4 7,7 9,8.5"/>
+        </svg>
+        Dla salonów kosmetycznych
+      </div>
+      <h1 class="hero-headline">
+        Klientki zapominają.<br>
+        Wizyty przepadają.<br>
+        <span>My wysyłamy<br>przypomnienie.</span>
+      </h1>
+      <p class="hero-sub">Automatyczny SMS 24h i 2h przed wizytą. Bez abonamentu. Bez zmian w kalendarzu. Wdrożenie w jeden dzień.</p>
+      <div class="hero-actions">
+        <a href="https://wa.me/48791627392" class="btn-primary">
+          Umów krótką rozmowę
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg>
+        </a>
+        <a href="#jak-dziala" class="btn-secondary">
+          Zobacz jak to działa
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v10M4 9l4 4 4-4"/></svg>
+        </a>
+      </div>
+    </div>
+
+    <!-- REALISTIC PHONE MOCKUP -->
+    <div class="hero-phone">
+      <div class="phone-outer">
+        <div class="phone-screen">
+          <div class="phone-island"></div>
+          <div class="phone-status-bar">
+            <span>16:40</span>
+            <div class="status-icons">
+              <svg width="14" height="10" viewBox="0 0 14 10" fill="white"><rect x="0" y="4" width="2" height="6" rx="1"/><rect x="3" y="2.5" width="2" height="7.5" rx="1"/><rect x="6" y="1" width="2" height="9" rx="1"/><rect x="9" y="0" width="2" height="10" rx="1"/></svg>
+              <span style="font-size:10px;letter-spacing:0.03em">5G</span>
+              <svg width="22" height="11" viewBox="0 0 22 11" fill="none"><rect x="0.5" y="0.5" width="19" height="10" rx="2" stroke="white" stroke-opacity="0.4"/><rect x="1.5" y="1.5" width="15" height="8" rx="1.5" fill="white"/><path d="M21 3.5v4a1.5 1.5 0 000-4z" fill="white" fill-opacity="0.4"/></svg>
+            </div>
+          </div>
+          <div class="phone-sms-header">
+            <div class="sms-sender-avatar">SP</div>
+            <div class="sms-sender-info">
+              <div class="sms-sender-name">Studio Piękna</div>
+              <div class="sms-sender-sub">Wiadomość SMS</div>
+            </div>
+          </div>
+          <div class="phone-msgs">
+            <div class="msg-row">
+              <div class="msg-time">Wczoraj 15:00</div>
+              <div class="msg-bubble">Przypominamy o wizycie u <strong>Anny</strong> jutro o godz. <strong>15:00</strong>. Zabieg: manicure hybrydowy.<br><br>W razie zmiany planów: +48 123 456 789</div>
+            </div>
+            <div class="msg-row">
+              <div class="msg-time">Dziś 10:00</div>
+              <div class="msg-bubble">Przypominamy o wizycie u <strong>Kasi</strong> dziś o godz. <strong>12:00</strong>. Zabieg: pielęgnacja twarzy.<br><br>W razie zmiany planów: +48 123 456 789</div>
+            </div>
+          </div>
+          <div class="phone-bar">
+            <div class="phone-bar-input">Wiadomość SMS</div>
+            <div class="phone-bar-send">
+              <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6h8M6 2l4 4-4 4"/></svg>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PROBLEM -->
+<section class="problem">
+  <div class="container">
+    <div class="section-label">Problem</div>
+    <h2 class="section-heading">Każde wolne miejsce to strata. I nikt jej nie musi liczyć, żeby ją poczuć.</h2>
+    <p class="section-sub">Nieobecne klientki to nie wyjątek — to codzienność w każdym salonie. Zwykle wystarczy jedno przypomnienie.</p>
+    <div class="pain-grid">
+      <div class="pain-card">
+        <div class="pain-icon">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="8"/><line x1="10" y1="6" x2="10" y2="10"/><line x1="10" y1="13" x2="10" y2="14"/></svg>
+        </div>
+        <div class="pain-title">Klientka nie przychodzi bez słowa</div>
+        <p class="pain-desc">Termin zarezerwowany, miejsce zajęte w grafiku, a klientka zapomniała. Nikt inny nie mógł przyjść.</p>
+      </div>
+      <div class="pain-card">
+        <div class="pain-icon">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="14" height="13" rx="2"/><line x1="3" y1="8" x2="17" y2="8"/><line x1="7" y1="2" x2="7" y2="5"/><line x1="13" y1="2" x2="13" y2="5"/></svg>
+        </div>
+        <div class="pain-title">Odwołanie w ostatniej chwili</div>
+        <p class="pain-desc">Odwołanie o 8 rano. Zadzwonić do następnej klientki? Nie ma jej na liście. Termin przepada.</p>
+      </div>
+      <div class="pain-card">
+        <div class="pain-icon">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15 Q6 10 10 10 Q14 10 16 5"/><circle cx="16" cy="5" r="1.5" fill="currentColor"/></svg>
+        </div>
+        <div class="pain-title">Salon dzwoni ręcznie i traci czas</div>
+        <p class="pain-desc">Dzwonienie do każdej klientki zajmuje czas i często kończy się pocztą głosową. To praca, którą można zautomatyzować.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section class="how" id="jak-dziala">
+  <div class="container">
+    <div class="section-label">Jak to działa</div>
+    <h2 class="section-heading">Trzy kroki. Raz. Potem działa samo.</h2>
+    <p class="section-sub">Nie zmieniasz nic w swoim systemie. Dodajesz jeden arkusz. Resztą zajmuje się Promptly.</p>
+
+    <div class="how-layout">
+      <!-- Step cards -->
+      <div class="step-cards">
+        <div class="step-card active">
+          <div class="step-card-num">1</div>
+          <div class="step-card-body">
+            <div class="step-card-title">Wpisujesz wizyty do arkusza Google</div>
+            <div class="step-card-desc">Imię, telefon, data, godzina. Tyle wystarczy. Żadnych nowych systemów.</div>
+          </div>
+        </div>
+        <div class="step-card">
+          <div class="step-card-num">2</div>
+          <div class="step-card-body">
+            <div class="step-card-title">System wysyła SMS automatycznie</div>
+            <div class="step-card-desc">24h i 2h przed wizytą. Z imieniem stylistki i godziną. Bez Twojego udziału.</div>
+          </div>
+        </div>
+        <div class="step-card">
+          <div class="step-card-num">3</div>
+          <div class="step-card-body">
+            <div class="step-card-title">Klientka pamięta. Grafik jest pełny.</div>
+            <div class="step-card-desc">Mniej nieobecności, mniej telefonów z recepcji. Więcej przychodu z tych samych terminów.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Preview panel -->
+      <div class="how-preview">
+
+        <!-- Panel 1: Sheet -->
+        <div class="preview-panel active" id="panel-1" style="background:white;border:0.5px solid var(--border);border-radius:14px;overflow:hidden;box-shadow:0 4px 24px rgba(44,36,34,0.07);">
+          <div class="sheet-toolbar">
+            <div class="sheet-dots">
+              <div class="sheet-dot" style="background:#FF5F56"></div>
+              <div class="sheet-dot" style="background:#FFBD2E"></div>
+              <div class="sheet-dot" style="background:#27C93F"></div>
+            </div>
+            <span class="sheet-title">Wizyty — Demo</span>
+            <span class="sheet-badge">● Na żywo</span>
+          </div>
+          <table class="sheet-table">
+            <thead><tr><th>Klientka</th><th>Data</th><th>Godz.</th><th>SMS 24h</th><th>SMS 2h</th></tr></thead>
+            <tbody>
+              <tr><td><div class="avatar-cell"><div class="avatar-sm" style="background:#C4622D">AK</div>Anna Kowalska</div></td><td>2026-05-24</td><td>09:00</td><td><span class="badge-sent">✓ Wysłano</span></td><td><span class="badge-sent">✓ Wysłano</span></td></tr>
+              <tr><td><div class="avatar-cell"><div class="avatar-sm" style="background:#7A5C52">MW</div>Marta Wiśniewska</div></td><td>2026-05-24</td><td>10:30</td><td><span class="badge-sent">✓ Wysłano</span></td><td><span class="badge-pending">⏳ Oczekuje</span></td></tr>
+              <tr><td><div class="avatar-cell"><div class="avatar-sm" style="background:#2A7D55">KN</div>Karolina Nowak</div></td><td>2026-05-24</td><td>12:00</td><td><span class="badge-sent">✓ Wysłano</span></td><td><span class="badge-pending">⏳ Oczekuje</span></td></tr>
+              <tr><td><div class="avatar-cell"><div class="avatar-sm" style="background:#185FA5">JZ</div>Joanna Zając</div></td><td>2026-05-24</td><td>13:30</td><td><span class="badge-pending">⏳ Oczekuje</span></td><td><span class="badge-pending">⏳ Oczekuje</span></td></tr>
+              <tr><td><div class="avatar-cell"><div class="avatar-sm" style="background:#854F0B">KD</div>Katarzyna Dąbrowska</div></td><td>2026-05-24</td><td>14:00</td><td><span class="badge-pending">⏳ Oczekuje</span></td><td><span class="badge-pending">⏳ Oczekuje</span></td></tr>
+              <tr><td><div class="avatar-cell"><div class="avatar-sm" style="background:#533AB7">EW</div>Ewa Wróbel</div></td><td>2026-05-25</td><td>09:30</td><td><span class="badge-pending">⏳ Oczekuje</span></td><td><span class="badge-pending">⏳ Oczekuje</span></td></tr>
+              <tr><td><div class="avatar-cell"><div class="avatar-sm" style="background:#C4622D">ML</div>Monika Lewandowska</div></td><td>2026-05-25</td><td>11:00</td><td><span class="badge-pending">⏳ Oczekuje</span></td><td><span class="badge-pending">⏳ Oczekuje</span></td></tr>
+              <tr><td><div class="avatar-cell"><div class="avatar-sm" style="background:#7A5C52">PK</div>Paulina Kowalczyk</div></td><td>2026-05-25</td><td>15:00</td><td><span class="badge-pending">⏳ Oczekuje</span></td><td><span class="badge-pending">⏳ Oczekuje</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Panel 2: Phone -->
+        <div class="preview-panel" id="panel-2">
+          <div class="phone-preview-wrap">
+            <div class="phone-preview-outer">
+              <div class="phone-preview-screen">
+                <div class="p-island"></div>
+                <div class="p-statusbar"><span>16:40</span><span>5G ●</span></div>
+                <div class="p-header">
+                  <div class="p-avatar">SP</div>
+                  <div><div class="p-name">Studio Piękna</div><div class="p-sub">Wiadomość SMS</div></div>
+                </div>
+                <div class="p-msgs">
+                  <div class="p-time">Wczoraj 15:00</div>
+                  <div class="p-bubble">Przypominamy o wizycie u <strong>Anny</strong> jutro o godz. <strong>15:00</strong>.<br><br>Kontakt: +48 123 456 789</div>
+                  <div class="p-time">Dziś 10:00</div>
+                  <div class="p-bubble">Przypominamy o wizycie u <strong>Kasi</strong> dziś o godz. <strong>12:00</strong>.<br><br>Kontakt: +48 123 456 789</div>
+                </div>
+                <div class="p-bar">
+                  <div class="p-input">Wiadomość SMS</div>
+                  <div class="p-send"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 5h8M5 1l4 4-4 4"/></svg></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Panel 3: Illustration -->
+        <div class="preview-panel" id="panel-3">
+          <div class="illus-wrap">
+            <svg width="360" height="300" viewBox="0 0 360 300" fill="none">
+              <!-- Calendar base -->
+              <rect x="40" y="50" width="280" height="200" rx="14" fill="#F5F2EE" stroke="#E8DDD8" stroke-width="1"/>
+              <rect x="40" y="50" width="280" height="48" rx="14" fill="#C4622D"/>
+              <rect x="40" y="84" width="280" height="14" fill="#C4622D"/>
+              <!-- Calendar header dots -->
+              <circle cx="76" cy="74" r="6" fill="rgba(255,255,255,0.3)"/>
+              <circle cx="284" cy="74" r="6" fill="rgba(255,255,255,0.3)"/>
+              <text x="180" y="80" text-anchor="middle" font-family="-apple-system,sans-serif" font-size="16" font-weight="600" fill="white">Maj 2026</text>
+              <!-- Calendar grid — day slots (7 cols, 3 rows) -->
+              <!-- Row 1 -->
+              <rect x="52" y="112" width="34" height="34" rx="6" fill="#F0ECE8"/>
+              <rect x="94" y="112" width="34" height="34" rx="6" fill="#F0ECE8"/>
+              <rect x="136" y="112" width="34" height="34" rx="6" fill="#C4622D"/>
+              <rect x="178" y="112" width="34" height="34" rx="6" fill="#F0ECE8"/>
+              <rect x="220" y="112" width="34" height="34" rx="6" fill="#F0ECE8"/>
+              <rect x="262" y="112" width="34" height="34" rx="6" fill="#F0ECE8"/>
+              <!-- Row 2 -->
+              <rect x="52" y="154" width="34" height="34" rx="6" fill="#F0ECE8"/>
+              <rect x="94" y="154" width="34" height="34" rx="6" fill="#C4622D"/>
+              <rect x="136" y="154" width="34" height="34" rx="6" fill="#F0ECE8"/>
+              <rect x="178" y="154" width="34" height="34" rx="6" fill="#C4622D"/>
+              <rect x="220" y="154" width="34" height="34" rx="6" fill="#F0ECE8"/>
+              <rect x="262" y="154" width="34" height="34" rx="6" fill="#C4622D"/>
+              <!-- Row 3 -->
+              <rect x="52" y="196" width="34" height="34" rx="6" fill="#C4622D"/>
+              <rect x="94" y="196" width="34" height="34" rx="6" fill="#F0ECE8"/>
+              <rect x="136" y="196" width="34" height="34" rx="6" fill="#C4622D"/>
+              <rect x="178" y="196" width="34" height="34" rx="6" fill="#F0ECE8"/>
+              <rect x="220" y="196" width="34" height="34" rx="6" fill="#C4622D"/>
+              <rect x="262" y="196" width="34" height="34" rx="6" fill="#F0ECE8"/>
+
+              <!-- Checkmarks on terracotta slots -->
+              <text x="153" y="133" text-anchor="middle" font-family="-apple-system,sans-serif" font-size="14" fill="white">✓</text>
+              <text x="111" y="175" text-anchor="middle" font-family="-apple-system,sans-serif" font-size="14" fill="white">✓</text>
+              <text x="195" y="175" text-anchor="middle" font-family="-apple-system,sans-serif" font-size="14" fill="white">✓</text>
+              <text x="279" y="175" text-anchor="middle" font-family="-apple-system,sans-serif" font-size="14" fill="white">✓</text>
+              <text x="69" y="217" text-anchor="middle" font-family="-apple-system,sans-serif" font-size="14" fill="white">✓</text>
+              <text x="153" y="217" text-anchor="middle" font-family="-apple-system,sans-serif" font-size="14" fill="white">✓</text>
+              <text x="237" y="217" text-anchor="middle" font-family="-apple-system,sans-serif" font-size="14" fill="white">✓</text>
+
+              <!-- Revenue pill floating top right -->
+              <rect x="220" y="18" width="116" height="32" rx="16" fill="#2C2422"/>
+              <text x="278" y="38" text-anchor="middle" font-family="-apple-system,sans-serif" font-size="13" font-weight="600" fill="#F5F2EE">↑ 23% przychód</text>
+
+              <!-- Smile face bottom -->
+              <circle cx="180" cy="268" r="18" fill="rgba(196,98,45,0.12)" stroke="#C4622D" stroke-width="1.2"/>
+              <path d="M172 266 Q180 276 188 266" stroke="#C4622D" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+              <circle cx="175" cy="263" r="2" fill="#C4622D"/>
+              <circle cx="185" cy="263" r="2" fill="#C4622D"/>
+            </svg>
+            <div style="font-size:15px;font-weight:500;color:var(--near-black);line-height:1.4;">Grafik pełny. Klientki obecne.</div>
+            <div style="font-size:13px;color:var(--muted-brown);max-width:280px;line-height:1.6;">Mniej nieobecności to bezpośrednio więcej przychodu z tych samych godzin pracy.</div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PRICING -->
+<section class="pricing">
+  <div class="container">
+    <div class="section-label">Cena</div>
+    <h2 class="section-heading">Jedna opłata. Żadnych niespodzianek.</h2>
+    <p class="section-sub">Bez abonamentu, bez ukrytych kosztów. Płacisz raz i masz system gotowy do pracy.</p>
+    <div class="pricing-inner">
+      <div class="pricing-left">
+        <div class="pricing-amount"><span class="pricing-currency">zł</span>600</div>
+        <p class="pricing-note">jednorazowo · pierwszy miesiąc kosztów SMS w cenie</p>
+        <div class="pricing-cta-wrap">
+          <a href="https://wa.me/48791627392" class="btn-primary">
+            Zacznij teraz — 600 zł
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg>
+          </a>
+          <div class="pricing-guarantee">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 1l1.5 3 3.5.5-2.5 2.5.5 3.5L7 9l-3 1.5.5-3.5L2 4.5 5.5 4z"/></svg>
+            Wdrożenie w 24h od kontaktu
+          </div>
+        </div>
+      </div>
+      <div class="pricing-right">
+        <div class="pricing-features">
+          <div class="pricing-feature">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 9 7 13 15 5"/></svg>
+            Wdrożenie w jeden dzień
+          </div>
+          <div class="pricing-feature">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 9 7 13 15 5"/></svg>
+            SMS + email do klientki
+          </div>
+          <div class="pricing-feature">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 9 7 13 15 5"/></svg>
+            Przypomnienie 24h i 2h przed wizytą
+          </div>
+          <hr class="pricing-divider">
+          <div class="pricing-feature">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 9 7 13 15 5"/></svg>
+            Bez zmian w obecnym kalendarzu
+          </div>
+          <div class="pricing-feature">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 9 7 13 15 5"/></svg>
+            Treść SMS dopasowana do Twojego salonu
+          </div>
+          <div class="pricing-feature">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 9 7 13 15 5"/></svg>
+            Bez abonamentu — tylko koszt SMS po pierwszym miesiącu
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER CTA -->
+<section class="footer-cta">
+  <svg class="footer-bg" viewBox="0 0 480 480" fill="none">
+    <defs><clipPath id="footer-clip"><rect width="480" height="480"/></clipPath></defs>
+    <g clip-path="url(#footer-clip)">
+      <path d="M 60 420 A 240 240 0 1 1 420 300" stroke="#C4622D" stroke-width="50" stroke-linecap="round"/>
+      <path d="M 130 390 A 160 160 0 1 1 360 270" stroke="#C4622D" stroke-width="30" stroke-linecap="round"/>
+      <circle cx="420" cy="300" r="38" fill="#C4622D"/>
+    </g>
+  </svg>
+  <svg class="footer-dots" width="200" height="200" viewBox="0 0 200 200" fill="none">
+    <defs>
+      <pattern id="dots2" x="0" y="0" width="20" height="20" patternUnits="userSpaceOnUse">
+        <circle cx="2" cy="2" r="1.5" fill="#C4622D"/>
+      </pattern>
+    </defs>
+    <rect width="200" height="200" fill="url(#dots2)"/>
+  </svg>
+  <div class="footer-inner">
+    <div class="footer-label">Gotowa żeby zacząć?</div>
+    <h2 class="footer-heading">Krótka rozmowa.<br>Zero zobowiązań.</h2>
+    <p class="footer-sub">15 minut — pokażę jak działa na żywo na przykładzie Twojego salonu. Jeśli nie będziesz zainteresowana, po prostu rozmawiamy i tyle.</p>
+    <a href="https://wa.me/48791627392" class="btn-primary" style="font-size:16px;padding:15px 32px;margin:0 auto;">
+      Napisz na WhatsApp
+      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h12M11 5l4 4-4 4"/></svg>
+    </a>
+    <p class="footer-contact">Daniel Kustov · kontakt@promptly.pl · +48 791 627 392</p>
+  </div>
+</section>
+
+<div class="mini-footer">© 2026 Promptly · Automatyzacje dla małych firm</div>
+
+<script>
+  let currentStep = 1;
+  let autoTimer = null;
+
+  function showStep(n, fromUser) {
+    currentStep = n;
+    document.querySelectorAll('.step-card').forEach((c, i) => {
+      c.classList.remove('active');
+      // Force reflow to restart CSS animation on re-activation
+      void c.offsetWidth;
+    });
+    document.querySelectorAll('.step-card').forEach((c, i) => {
+      c.classList.toggle('active', i + 1 === n);
+    });
+    document.querySelectorAll('.preview-panel').forEach((p, i) => {
+      p.classList.toggle('active', i + 1 === n);
+    });
+    // If user clicked, reset the auto-rotation timer
+    if (fromUser) {
+      clearInterval(autoTimer);
+      startAuto();
+    }
+  }
+
+  function nextStep() {
+    showStep(currentStep >= 3 ? 1 : currentStep + 1);
+  }
+
+  function startAuto() {
+    autoTimer = setInterval(nextStep, 15000);
+  }
+
+  // Bind manual clicks
+  document.querySelectorAll('.step-card').forEach((card, i) => {
+    card.addEventListener('click', () => showStep(i + 1, true));
+  });
+
+  startAuto();
+</script>
+</body>
+</html>
